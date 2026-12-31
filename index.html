@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>XOXO Game</title>
+<style>
+  :root { --bg:#1f3d36; --chalk:#f2f5ee; --x:#ffd166; --o:#8ed6ff; }
+  * { box-sizing:border-box; margin:0; padding:0; }
+  body {
+    min-height:100vh; display:flex; flex-direction:column; align-items:center;
+    justify-content:center; gap:18px; padding:20px; text-align:center;
+    background:var(--bg); color:var(--chalk);
+    font-family:"Comic Sans MS","Chalkboard SE","Comic Neue",cursive;
+  }
+  h1 { font-size:3rem; letter-spacing:4px; }
+  .row { display:flex; gap:10px; flex-wrap:wrap; justify-content:center; }
+  button {
+    font:inherit; color:var(--chalk); background:transparent; cursor:pointer;
+  }
+  .btn { border:2px solid var(--chalk); border-radius:8px; padding:8px 16px; }
+  .btn[aria-pressed="true"] { background:var(--chalk); color:var(--bg); }
+  button:focus-visible { outline:3px solid var(--x); }
+  #board {
+    display:grid; grid-template-columns:repeat(3,1fr);
+    width:min(90vw,360px); gap:6px; background:var(--chalk);
+  }
+  .cell {
+    aspect-ratio:1; border:0; background:var(--bg);
+    font-size:clamp(3rem,18vw,4.5rem); line-height:1;
+  }
+  .X { color:var(--x); }
+  .O { color:var(--o); }
+  .win { background:#356356; }
+  #status { font-size:1.4rem; min-height:2rem; }
+</style>
+</head>
+<body>
+  <h1>XOXO</h1>
+
+  <div class="row">
+    <button class="btn" id="pvp" aria-pressed="true">2 players</button>
+    <button class="btn" id="cpu" aria-pressed="false">Play computer</button>
+  </div>
+
+  <p id="status" aria-live="polite"></p>
+  <div id="board"></div>
+  <p id="score"></p>
+
+  <div class="row">
+    <button class="btn" id="again">New round</button>
+    <button class="btn" id="reset">Reset score</button>
+  </div>
+
+<script>
+  const LINES = [[0,1,2],[3,4,5],[6,7,8],[0,3,6],[1,4,7],[2,5,8],[0,4,8],[2,4,6]];
+  const $ = id => document.getElementById(id);
+  let board, turn, over, vsCpu = false, timer;
+  let score = { X:0, O:0, Draw:0 };
+
+  const cells = Array.from({ length:9 }, (_, i) => {
+    const b = document.createElement("button");
+    b.onclick = () => {
+      if (vsCpu && turn === "O") return;   // wait for computer
+      play(i);
+    };
+    $("board").appendChild(b);
+    return b;
+  });
+
+  function newRound() {
+    clearTimeout(timer);
+    board = Array(9).fill("");
+    turn = "X";
+    over = false;
+    render();
+    $("status").textContent = "X's turn";
+  }
+
+  function render(winLine = []) {
+    cells.forEach((c, i) => {
+      c.textContent = board[i];
+      c.className = "cell " + board[i] + (winLine.includes(i) ? " win" : "");
+      c.setAttribute("aria-label", "Square " + (i + 1) + " " + (board[i] || "empty"));
+    });
+    $("score").textContent =
+      `X: ${score.X}   |   O: ${score.O}   |   Draws: ${score.Draw}`;
+  }
+
+  function play(i) {
+    if (over || board[i]) return;
+    board[i] = turn;
+
+    const line = LINES.find(l => l.every(n => board[n] === turn));
+    if (line) return finish(turn, turn + " wins!", line);
+    if (board.every(Boolean)) return finish("Draw", "It's a draw");
+
+    turn = turn === "X" ? "O" : "X";
+    render();
+    $("status").textContent = turn + "'s turn";
+    if (vsCpu && turn === "O") timer = setTimeout(cpuMove, 400);
+  }
+
+  function finish(key, message, line) {
+    over = true;
+    score[key]++;
+    render(line);
+    $("status").textContent = message;
+  }
+
+  // Computer: win if possible, else block, else centre, else random
+  function cpuMove() {
+    const empty = board.map((v, i) => v ? null : i).filter(i => i !== null);
+    const finds = p => empty.find(i =>
+      LINES.some(l => l.includes(i) && l.every(n => n === i || board[n] === p)));
+    let move = finds("O") ?? finds("X");
+    if (move === undefined)
+      move = !board[4] ? 4 : empty[Math.floor(Math.random() * empty.length)];
+    play(move);
+  }
+
+  function setMode(cpu) {
+    vsCpu = cpu;
+    $("cpu").setAttribute("aria-pressed", cpu);
+    $("pvp").setAttribute("aria-pressed", !cpu);
+    resetScore();
+  }
+
+  function resetScore() {
+    score = { X:0, O:0, Draw:0 };
+    newRound();
+  }
+
+  $("pvp").onclick = () => setMode(false);
+  $("cpu").onclick = () => setMode(true);
+  $("again").onclick = newRound;
+  $("reset").onclick = resetScore;
+  newRound();
+</script>
+</body>
+</html>
